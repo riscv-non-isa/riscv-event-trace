@@ -1,4 +1,4 @@
-//11-23-26 6am
+//12-1-26 7am
 
 [[body]]
 == Features
@@ -74,7 +74,7 @@ itype=8 (indirect call), 9 (direct call), 12 (co-routine swap), 13 (return)
 
 |*Performance Counter Selector Events*
 (((Features, Event Types, Performance Counter Selector Events)))
-|RISC-V HPM (Hardware Performance Monitor) cite:[riscv-privileged-spec-1.0] includes selector registers (mhpmeventX) which are user-programmed to select one (or several) core event types to count. This Event Trace feature extends this performance counter feature to record the closest retired PC on the rising edge of mhpmeventX output and save it in the trace buffer thus showing *where* in the code the core event occurred.
+|RISC-V HPM (Hardware Performance Monitor) cite:[riscv-privileged-spec] includes selector registers (mhpmeventX) which are user-programmed to select one (or several) core event types to count. This Event Trace feature extends this performance counter feature to record the closest retired PC on the rising edge of mhpmeventX output and save it in the trace buffer thus showing *where* in the code the core event occurred.
 |===
 
 === Timestamp
@@ -582,7 +582,7 @@ This is a front-end throttle to prevent the Trace Encoder FIFO from filling up a
 
 === Event selectors for PPCs share the existing mhpmeventX CSRs
 (((Event selectors, mhpmeventX)))
-Event Trace shares performance event selectors and mhpmeventX control registers for these selectors with the HPM unit. The outputs of each of these selectors - (controlled by mhpmevent3 through mhpmevent10 assuming 8 performance counters) supply the counts to the HPM counters as well as being routed across the RHTI interface <<Performance Counter Selector Output>> to the Event Trace encoder. The duplicated outputs from the mhpmeventX selectors in the HPM module thus supply the Event Trace unit.
+Event Trace shares performance event selectors and mhpmeventX control registers for these selectors with the HPM unit. The outputs of each of these selectors - (controlled by mhpmevent3 through mhpmevent10 assuming 8 performance counters) supply the counts to the HPM counters as well as being routed across the RHTI interface <<Performance-Counter-Selector-Output>> to the Event Trace encoder. The duplicated outputs from the mhpmeventX selectors in the HPM module thus supply the Event Trace unit.
 
 Additional notes:
 
@@ -590,18 +590,18 @@ Additional notes:
 
 * Sharing of selectors still allows for performance counters to be used at the same time as Event Trace uses them, however, it means that the settings for these mhpmeventX selectors have to be the same for both uses.
 
-=== IPC (Instructions Per Cycle)
+=== Measuring IPC (Instructions Per Cycle) 
 (((Profiling Performance Counters, IPC)))
 
 A very common and useful performance measurement is IPC - instructions per cycle.  This ratio indicates the instruction throughput of the core and identifies the actual code performance relative to the ideal.  For example, if a core is a 2-issue/2-instruction retire per cycle core then its ideal and maximum performance would be IPC=2.  Numbers less than 2 indicate how far from the ideal it is performing.  Measuring IPC per function with Event Trace provides a reasonably-fine grain view of performance, and sorting function results by IPC will identify which functions are furthest from the ideal and thus have the most to gain by improving their performance.
 
-Counting cycles and instructions retired is a RISC-V requirement - cycles with the *mcycle* CSR and instructions retired with the *minstret* CSR. These counters are documented in the Hardware Performance Monitor section of the RISC-V Privileged Architecture Manual cite:[riscv-privileged-spec]. Because of this requirement, the signals driving these two counters exist in the core and can also be routed to the Event Trace Encoder. This is documented in the RHTI chapter, <<Cycles.Hart, Cycles per Hart>> and <<Instruction-Retired-Count, Instruction Retired Count>> respectively.
+Counting cycles and instructions retired is a RISC-V requirement - cycles with the *mcycle* CSR and instructions retired with the *minstret* CSR. These counters are documented in the Hardware Performance Monitor section of the RISC-V Privileged Architecture Manual cite:[riscv-privileged-spec]. Because of this requirement, the signals driving these two counters exist in the core and can also be routed to the Event Trace Encoder. This is documented in the RHTI chapter, <<Cycles-Hart, Cycles per Hart>> and <<Instruction-Retired, Instruction Retired>> respectively.
 
 === PPC types - fixed signals for IPC and programmable selectors
 
-The first two PPCs have "hardwired" signals for the cycle and instruction-retired events. These are optional and described here <<PPC fixed>>.
+The first two PPCs have "hardwired" signals for the cycle and instruction-retired events. These are optional and described here <<PPC-fixed>>.
 
-PPCCounter3 through PPCCounter10 count the respective outputs of the programmable HPM event selectors controlled by CSR registers *mhpmevent3* through *mhpmevent10*. (Note that the number of programmable PPCs is implementation-defined and may be less than eight.) These outputs are duplicated and routed across the RHTI interface to the Event Trace encoder <<Performance Counter Selector Output>>.
+PPCCounter3 through PPCCounter10 count the respective outputs of the programmable HPM event selectors controlled by CSR registers *mhpmevent3* through *mhpmevent10*. (Note that the number of programmable PPCs is implementation-defined and may be less than eight.) These outputs are duplicated and routed across the RHTI interface to the Event Trace encoder <<Performance-Counter-Selector-Output>>.
 
 The ordering of the PPC counters shown below is mapped in a similar fashion to the mcounteren register.
 [%unbreakable]
@@ -622,7 +622,7 @@ The ordering of the PPC counters shown below is mapped in a similar fashion to t
   {bits: 5, name:''},
 ], config:{lanes: 1, hspace:1024}}
 ....
-Enabling each counter to be included in the trace packet that outputs PPCs is controlled by the corresponding bit in the upper half of the *trTeEvtPPCEnables* register <<PPC counter enables>>.
+Enabling each counter to be included in the trace packet that outputs PPCs is controlled by the corresponding bit in the upper half of the *trTeEvtPPCEnables* register <<PPC-counter-enables>>.
 
 [#PPC-fixed, PPC fixed]
 === Recommendations for Fixed PPCs
@@ -632,17 +632,17 @@ Because of the importance of IPC measurements, this implementation option specif
 
 For cores with multiple harts:
 
-* A requirement for IPC measurements is to accurately count both cycles and instructions retired for each hart, when that hart is actively executing. An additional issue then is with the *mcycle* counter.  The Privileged Architecture Manual cite:[riscv-privileged-spec-1.0] states,
+* A requirement for IPC measurements is to accurately count both cycles and instructions retired for each hart, when that hart is actively executing. An additional issue then is with the *mcycle* counter.  The Privileged Architecture Manual cite:[riscv-privileged-spec] states,
 ----
 The mcycle CSR may be shared between harts on the same core, in which case writes to mcycle will be visible to those harts.
 ----
-If the *mcycle* CSR is shared between harts then counting cycles accurately per hart is not possible with that common signal so hardware must provide per-hart cycle signals (PPCHartCycles) from the core to the Event Trace Encoder as described in <<Cycles.Hart, Cycles per Hart>> RHTI chapter. Alternatively, PPCHartCycles signals can be provided to programmable event selectors (next section <<Programmable PPCs>>).
+If the *mcycle* CSR is shared between harts then counting cycles accurately per hart is not possible with that common signal so hardware must provide per-hart cycle signals (PPCHartCycles) from the core to the Event Trace Encoder as described in <<Cycles-Hart, Cycles per Hart>> RHTI chapter. Alternatively, PPCHartCycles signals can be provided to programmable event selectors (next section <<Programmable-PPCs>>).
 
 * Instructions retired are also per-hart, thus each *PPCHartInstret* counts instructions retired when that hart is active.
 
 For cores that implement multiple privilege levels:
 
-* An important part of measuring IPC is the ability to filter counts by privilege level cite:[RISC-V_in_HPC], otherwise, for example, user-level function performance can easily be distorted by traps and interrupts that jump the cpu into S or M modes.  This is provided with the implementation of *Smcntrpmf* extension - Cycle and Instret Privilege Mode Filter section of the Privileged Architecture Manual cite:[riscv-privileged-spec-1.0]. The specific CSRs for filtering are *mcyclecfg* and *minstretcfg*. Read/write access to these and at lower privilege levels is supported with *Smcdeleg* and *Ssccfg*.
+* An important part of measuring IPC is the ability to filter counts by privilege level cite:[RISC-V_in_HPC], otherwise, for example, user-level function performance can easily be distorted by traps and interrupts that jump the cpu into S or M modes.  This is provided with the implementation of *Smcntrpmf* extension - Cycle and Instret Privilege Mode Filter section of the Privileged Architecture Manual cite:[riscv-privileged-spec]. The specific CSRs for filtering are *mcyclecfg* and *minstretcfg*. Read/write access to these and at lower privilege levels is supported with *Smcdeleg* and *Ssccfg*.
 
 [#Programmable-PPCs, Programmable PPCs]
 (((Profiling Performance Counters, programmable)))
@@ -734,7 +734,7 @@ Sets the number of PPCs output with each Event Type enabled.
 |
 
 |<<reg-trTeEvtPPCCounter,trTeEvtPPCCounter__i__>>
-|0x20, 0x24, 0x28, 0x2C, 0x30, 0x34, 0x38, 0x3C
+|0x20, 0x24, 0x28
 a|24b PPC Counter access registers
 
 |<<reg-trTeEvtExtSigControl,trTeEvtExtSigControl>>
@@ -1149,7 +1149,7 @@ NOTE: The value of the field is always 0 if the feature is not implemented, thus
 |trTeEvtPPCHartCycles +
 |if (*trTeEvtPPCsFixedImpl* == 0) WARL 0 +
 else counts *CYCLES.HART* +
-0: don't trace PPC Hart Cycles +
+0: don't trace PPCHartCycles +
 1: trace PPCHartCycles
 |WARL
 |0
@@ -1164,8 +1164,8 @@ else counts *CYCLES.HART* +
 |trTeEvtPPCInstret +
 |if (*trTeEvtPPCsFixedImpl* == 0) WARL 0 +
 else counts *instret* +
-0: don't trace PPC instret +
-1: trace PPC instret
+0: don't trace PPCHartInstret +
+1: trace PPCHartInstret
 |WARL
 |0
 
@@ -1238,7 +1238,7 @@ Recommended: if (*trTeEvtPPCsFixedImpl* == 0), include instret (per hart) as inp
 |WARL
 |0
 
-|31:25 |Reserved | | |
+|31:27 |Reserved | | |
 |===
 
 [#PPCControlRegister, PPC Control Register]

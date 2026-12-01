@@ -353,7 +353,7 @@ Return-to address (tgtPC) (itype=13) i.e. caller (function) is known and can be 
 
 |===
 
-NOTE: Assuming the decoder has range information for each function, if only the target address of a function call is recorded (trTeEvtCallMode=1), the called function can be identified and labeled. Only trace history will identify the calling function and it will not be possible to determine the  source address when a function is called in the calling function. This may be acceptable for how the user intends to use the trace. +
+NOTE: Assuming the decoder has address range information for each function, if only the target address of a function call is recorded (trTeEvtCallMode=1), the called function can be identified and labeled. Only trace history will identify the calling function and it will not be possible to determine the  source address when a function is called in the calling function. This may be acceptable for how the user intends to use the trace. +
 For a function return with only the target address recorded (trTeEvtRetMode=1), the decoder can label the function it returned to including the line number (if in the symbol table). +
 If the user wants the precise source and target address locations in the decoded output, they must use trTeEvtCallMode=0 and trTeEvtRetMode=0 with the understanding that these messages generate more bytes.
 

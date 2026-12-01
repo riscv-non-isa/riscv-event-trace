@@ -48,7 +48,7 @@ _eventNum_p_ is the number of mhpmeventX selector outputs implemented. Max is 8 
 
 |===
 
-[#Cycles.Hart, Cycles per Hart]
+[#Cycles-Hart, Cycles per Hart]
 === CYCLES.HART
 (((RHTI Extensions, Cycles per Hart)))
 

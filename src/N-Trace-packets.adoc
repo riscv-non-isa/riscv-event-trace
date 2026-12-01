@@ -367,11 +367,17 @@ Hardware counts the number of Event Trace messages that include a PC and outputs
 ===  Profiling Performance Counter (PPC) Recording
 (((N-Trace, Performance Counter Recording message)))
 
-This message is used to record the Event Trace Profiling Performance Counter (PPCs) which are delta values. Since N-Trace variable fields use leading-zero suppression to reduce bandwidth, the number of bytes used to record each counter in many cases is reduced. The closer together events are in time, the smaller the delta count, thus fewer bits wide. Each byte carries 6 bits of counter value so the incremental sizes are 6 bits/1 byte, 12 bits/2 bytes, 18 bits/3 bytes, and 24 bits/4 bytes.
+This message is used to record the Event Trace Profiling Performance Counters (PPCs), which are delta values. Since N-Trace variable fields use leading-zero suppression to reduce bandwidth, the number of bytes used to record each counter in many cases is reduced. The closer together events are in time, the smaller the delta count, thus fewer bits wide. Each byte carries 6 bits of counter value so the incremental sizes are 6 bits/1 byte, 12 bits/2 bytes, 18 bits/3 bytes, and 24 bits/4 bytes.
 
 This message is generally output immediately after an event message when PPCs are enabled for that message. Thus it does not include a timestamp since the event message itself includes a timestamp, if enabled.
 
-The number of PPCs implemented is defined in the control register *trTeEvtFeatures.trTeEvtPPCsImpl* <<PPCsImplemented>>. The number of PPCs to actively record per message is defined by the control register *trTePPCEnables.trTeEvtPPCNumTrace* <<PPCsToTrace>>. (Hardware must limit the number of PPCs to record such that it does not exceed the number of PPCs instantiated.) Thus this message can output a variable number of counters.  The N-Trace message format defines the end of a message. See Chapter "MSEO Sequences" in  cite:[riscv-N-Trace-spec-1.0]
+Event Trace defines two types of PPCs - two fixed and up to 8 programmable. Fixed PPCs are for hart cycles and instruction retirements, while programmable PPCs are driven by the output of the mhpmevent selectors 3-10 and are configurable to count various performance-related events.  The two fixed PPCs are optional to implement, and if they are, the *trTeEvtPPCsFixedImpl* field is set (<<PPC-fixed-impl>>). The number of programmable PPCs implemented is defined by *trTeEvtPPCsProgImpl* (<<PPC-prog-impl>>).
+
+Which Event Trace events include PPC recording are determined by the enable bits 0-9 of the *trTeEvtPPCEnables* register (<<PPC Enables>>).
+
+Which PPCs are actively included in the recording (for all that are enabled) is determined by the settings in the register *trTeEvtPPCEnables*, bits 16-26 (<<PPC Enables>>). (Hardware must limit the number of PPCs recorded such that it does not exceed the number of PPCs implemented.)
+
+Thus the number of PPCs included in the N-Trace message is variable and depends on the enable and inclusion settings described above. All PPC values are variable width, and the N-Trace message format defines the end of a message. See Chapter "MSEO Sequences" in  cite:[riscv-N-Trace-spec-1.0]
 
 .Profiling Performance Counter Recording
 [cols="10%,20%,~", options="header"]
@@ -387,18 +393,31 @@ The number of PPCs implemented is defined in the control register *trTeEvtFeatur
 |Source Hart of this message (width is trTeSrcBits)
 
 |var
-|PPC0
-|Profiling Performance Counter0
+|PPCHartCycles
+|Fixed Hart Cycles Profiling Performance Counter (if existing and included)
+
 |var
-|PPC1
-|Profiling Performance Counter1 (if included)
+|PPCHartInstret
+|Instructions Retired Profiling Performance Counter (if existing and included)
+
+|var
+|PPCCounter3
+|Programmable Profiling Performance Counter3 (if included)
+
+|var
+|PPCCounter4
+|Programmable Profiling Performance Counter4 (if included)
+
+|var
+|PPCCounter5
+|Programmable Profiling Performance Counter5 (if exists and included)
 |...
 |...
 |...
 
 |var
-|PPC7
-|Profiling Performance Counter7 (if included)
+|PPCCounter10
+|Programmable Profiling Performance Counter10 (if exists and included)
 |===
 
 === Ownership N-Trace Message

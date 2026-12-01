@@ -1,4 +1,4 @@
-//11-23-26 5am
+//11-23-26 6am
 
 [[body]]
 == Features
@@ -93,7 +93,7 @@ It is highly recommended that the timestamp clock run at or a close ratio to cpu
 
 === Profiling Performance Counters (PPCs)
 (((Profiling Performance Counters)))
-Event Trace can include the option of Profiling Performance Counters (PPCs) which are delta counters that are recorded at the time of an event, simultaneously reset to zero, then begin counting again. This is a requirement to keep the counter values smaller to reduce trace bandwidth and storage.  Post-processing of the trace data can reconstruct event counts across multiple event sequences to provide accumulated totals.  An example would be inclusive function call-return counts, where snippets of code execute in a function then more counts for functions that it calls.  "Self" or "exclusive" counts, i.e. only counts attributed to the code of the function itself would only accumulate counts from calls to other functions and from returns to calls of other functions.
+Event Trace can include the option of Profiling Performance Counters (PPCs) which are delta counters that are recorded at the occurrence of an event, simultaneously reset to zero, then begin counting again. This is a requirement to keep the counter values smaller to reduce trace bandwidth and storage.  Post-processing of the trace data can reconstruct event counts across multiple event sequences to provide accumulated totals.  An example would be inclusive function call-return counts, where snippets of code execute in a function then more counts for functions that it calls.  "Self" or "exclusive" counts, i.e. only counts attributed to the code of the function itself would only accumulate counts from calls to other functions and from returns to calls of other functions.
 
 === Event Trace Block Diagram
 (((Features, Event Trace block diagram)))
@@ -121,39 +121,36 @@ The remaining features are Optional.
 |*Function Calls, Returns*
 |Trace history of function calls/returns assists in debugging and making performance measurements, all with zero execution overhead. Trace can be compressed and visualized as a flame graph. Timestamping provides complete timing analysis of function execution including min, max, and average durations and the number of times a function has been called.
 
-The addition of Profiling Performance Counters (PPCs) provides detailed microarchitectural information about the dynamics of processor efficiency and throughput such as IPC, cache misses, branch mispredicts, etc., with measurement granularity down to the function level.
-
-|(((Benefits, Exceptions)))
-||*Exceptions*
+(((Benefits, Exceptions)))
+|*Exceptions*
 |Tracing occurrences of exceptions and their causes can be beneficial for locating illegal instructions, instruction or data misalignments (that slow down execution speed), and page faults. These types of code conditions may occur infrequently such that the may be difficult or impossible to trace with generic instruction trace.
 
 Exceptions occur whenever the processor undergoes privilege mode changes; tracing these can show when and for how long these privilege levels take to execute.  Also includes is the tracing of Linux system calls.
-
-|(((Benefits, Interrupts)))
-||*Interrupts*
+(((Benefits, Interrupts)))
+|*Interrupts*
 |Tracing occurrences of interrupts and their causes can be beneficial for observing correct interrupt priorities, nested interrupts, and the duration of interrupt handlers - especially critical in embedded systems.
 
-|(((Benefits, Profiling Performance Counters)))
-||*PPCs - Profiling Performance Counters*
+(((Benefits, Profiling Performance Counters)))
+|*PPCs - Profiling Performance Counters*
 |PPCs provide detailed microarchitectural information about the dynamics of processor efficiency and throughput such as IPC, cache misses, branch mispredicts, stalls, etc. They can be used with Watchpoints to measure precise execution from point A to B of a code segments.
 
-|(((Benefits, Context + Privilege Level)))
-||*Context + Privilege Level*
+(((Benefits, Context + Privilege Level)))
+|*Context + Privilege Level*
 |A high level view of execution can be captured by tracing context and privilege level changes.  These show timing of each process and time executing the OS kernel as well as low-level hardware accesses in M-mode. A pie chart can show time in each privilege level.  Waveforms can show the sequence of program and OS executions.
 
-|(((Benefits, HW Filters)))
-||*HW Filters for Privilege, Context ID +
+(((Benefits, HW Filters)))
+|*HW Filters for Privilege, Context ID +
  Exception and Interrupt Cause*
 |Filtering benefits the utilization of trace memory by recording only events that are relevant to the debugging or performance analysis task.  For example, if the developer is only interested in user-level code, then filtering out events that occur in M-mode and S-mode can save trace memory and make post-processing more efficient.  If the developer is only interested in a specific process, then filtering by context ID excludes all other processes, including the OS itself. If the user is only interested in specific exception types or interrupt causes, then the resulting display will show only relevant data.
 
-|(((Benefits, Debug trigger/watchpoints)))
-||*Debug trigger/watchpoints*
+(((Benefits, Debug trigger/watchpoints)))
+|*Debug trigger/watchpoints*
 |Tracing hardware trigger/watchpoints cite:[riscv-debug-spec-1.0] (Chpt. Sdtrig) are useful for programming  markers without having to instrument and recompile code. They provide traces of specific locations in one's code for timing executions, counting occurrences, and especially for precisely measuring algorithmic loop times, variations, and observing data-dependent behavior, such as cache misses or a function that executes in a varying amount of time based on the input data.
 
 For device driver debugging, watchpoints can be set on memory-mapped I/O addresses to trace reads or writes for debugging and performance throughput of I/O.  These types of measurements are difficult or impossible to trace with generic instruction trace because of the infrequency of the events and the fact that they may be accessed by a number of different locations in the code.
 
-|(((Benefits, Periodic PC Sampling)))
-||*Periodic PC Sampling*
+(((Benefits, Periodic PC Sampling)))
+|*Periodic PC Sampling*
 |Periodic PC sampling provides statistical profiling of code execution over time, with no performance penalty that software-based sampling incurs. This mode can very quickly identify "hot spots" in the code as candidates for optimization. With the addition of profiling performance counts, this trace mode provides details of program conditions accumulated at each of the sample addresses.
 
 (((Benefits, External Signal Events)))
@@ -571,7 +568,7 @@ This is a front-end throttle to prevent the Trace Encoder FIFO from filling up a
 == Profiling Performance Counters (PPCs)
 (((Profiling Performance Counters, description)))
 
-*Delta PPCs are independent counters specific to Event Trace. They are separate from and not reliant on hpmcounters.*
+=== Delta PPCs are independent counters specific to Event Trace, separate from hpmcounters.
 
 * Event Trace defines Profiling Performance Counters (PPCs) as delta counters that are:
 ** recorded at the time of an event with a count between the previous event and current event
@@ -583,54 +580,94 @@ This is a front-end throttle to prevent the Trace Encoder FIFO from filling up a
 ** *inclusive* counts for a function are defined as the sum of all events between the entry to the function and the exit from the function, including the time executing all functions it calls directly or indirectly.
 ** *exclusive* or *self* counts for a function are defined as those events that make up execution of only the function itself. Calls to other functions are not included. So as an example (for C=call, R=return), if C1 calls C2 many times, C1 exclusive/self counts are the sum of C1-to-C2, R2-to-C2, R2-to-C2..., and when C1 returns, R2-to-R1.
 
-(((Event Selectors, shared)))
-
-=== Event Selectors for PPCs
-
-NOTE: Two methods for implementing event selectors for PPCs were investigated and considered - 1) a separate, independent set of selectors each with a separate control register to program them, specifically for the Event Trace unit and 2) the sharing of existing HPM event selectors (mhpmeventX) with the performance counters, where the output of each selector is routed to the Event Trace PPCs. +
-The choice was made to design Event Trace with 2) - sharing, because choice 1) is difficult to implement both the independent selectors and the large number (>200 typically) inputs to each selector and the complexity of providing the 64 bit-per-selector control register in the MMIO space.
-
-(((Event Selectors, mhpmeventX)))
-[#Event-Selectors]
-==== Event selectors for PPCs share the existing mhpmeventX CSRs
-
-Event Trace shares performance event selectors and mhpmeventX control registers with the HPM unit The outputs of these selectors - (controlled by mhpmevent3 through mhpmevent10 assuming 8 performance counters) supply the counts to the HPM counters as well as being routed routed through the RHTI interface to the Event Trace encoder. The duplicated outputs from the mhpmeventX selectors in the HPM module thus supply the Event Trace unit.
+=== Event selectors for PPCs share the existing mhpmeventX CSRs
+(((Event selectors, mhpmeventX)))
+Event Trace shares performance event selectors and mhpmeventX control registers for these selectors with the HPM unit. The outputs of each of these selectors - (controlled by mhpmevent3 through mhpmevent10 assuming 8 performance counters) supply the counts to the HPM counters as well as being routed across the RHTI interface <<Performance Counter Selector Output>> to the Event Trace encoder. The duplicated outputs from the mhpmeventX selectors in the HPM module thus supply the Event Trace unit.
 
 Additional notes:
 
- * The number of wires for each mhpmeventX output depends on the number of occurrences that can happen per-cycle. For example, a 2-issue cpu that retires up to 2 instructions per cycle would require 2 wires for each mhpmeventX output (assuming they are symmetrical).
+* The number of wires for each mhpmeventX output depends on the number of occurrences that can happen per-cycle. For example, a 2-issue cpu that retires up to 2 instructions per cycle would require 2 wires for each mhpmeventX output (assuming they are symmetrical).
 
-* Sharing selectors and control registers saves hardware costs but places limitations on their use, as it requires the sharing of these HPM performance counter selectors. This sharing still allows for performance counters to be used at the same time as Event Trace uses them, however, it means that the settings for these mhpmeventX selectors have to be the same for both uses.
+* Sharing of selectors still allows for performance counters to be used at the same time as Event Trace uses them, however, it means that the settings for these mhpmeventX selectors have to be the same for both uses.
 
-* Programming the event selectors requires writing to the mhpmeventX CSRs, which then affects what events are counted by both the HPM counters and the Event Trace counters simultaneously.
+=== IPC (Instructions Per Cycle)
+(((Profiling Performance Counters, IPC)))
 
-NOTE: For clarification, there are two uses for the mhpmeventX selector outputs - the first, covered in this section, is for counting perf event occurrences with the Profiling Performance Counters (PPCs) and recording these (delta) counts at every trace event.  The second use is Performance Counter Selector-Based Events, which traces the retired PC at the time of the perf event is a "1" level and, if a duration window is specified, the number of times the perf event is counted (has the level value "1") during that open window.  The first method counts perf events between Events such as function calls and returns; the second counts perf event occurrences within a user-specified duration window.
+A very common and useful performance measurement is IPC - instructions per cycle.  This ratio indicates the instruction throughput of the core and identifies the actual code performance relative to the ideal.  For example, if a core is a 2-issue/2-instruction retire per cycle core then its ideal and maximum performance would be IPC=2.  Numbers less than 2 indicate how far from the ideal it is performing.  Measuring IPC per function with Event Trace provides a reasonably-fine grain view of performance, and sorting function results by IPC will identify which functions are furthest from the ideal and thus have the most to gain by improving their performance.
+
+Counting cycles and instructions retired is a RISC-V requirement - cycles with the *mcycle* CSR and instructions retired with the *minstret* CSR. These counters are documented in the Hardware Performance Monitor section of the RISC-V Privileged Architecture Manual cite:[riscv-privileged-spec]. Because of this requirement, the signals driving these two counters exist in the core and can also be routed to the Event Trace Encoder. This is documented in the RHTI chapter, <<Cycles.Hart, Cycles per Hart>> and <<Instruction-Retired-Count, Instruction Retired Count>> respectively.
+
+=== PPC types - fixed signals for IPC and programmable selectors
+
+The first two PPCs have "hardwired" signals for the cycle and instruction-retired events. These are optional and described here <<PPC fixed>>.
+
+PPCCounter3 through PPCCounter10 count the respective outputs of the programmable HPM event selectors controlled by CSR registers *mhpmevent3* through *mhpmevent10*. (Note that the number of programmable PPCs is implementation-defined and may be less than eight.) These outputs are duplicated and routed across the RHTI interface to the Event Trace encoder <<Performance Counter Selector Output>>.
+
+The ordering of the PPC counters shown below is mapped in a similar fashion to the mcounteren register.
+[%unbreakable]
+[wavedrom, , svg]
+....
+{reg: [
+  {bits: 1, name:'CY'},
+  {bits: 1, name:'--'},
+  {bits: 1, name:'IR'},
+  {bits: 1, name:'PPC3'},
+  {bits: 1, name:'PPC4'},
+  {bits: 1, name:'PPC5'},
+  {bits: 1, name:'PPC6'},
+  {bits: 1, name:'PPC7'},
+  {bits: 1, name:'PPC8'},
+  {bits: 1, name:'PPC9'},
+  {bits: 1, name:'PPC10'},
+  {bits: 5, name:''},
+], config:{lanes: 1, hspace:1024}}
+....
+Enabling each counter to be included in the trace packet that outputs PPCs is controlled by the corresponding bit in the upper half of the *trTeEvtPPCEnables* register <<PPC counter enables>>.
+
+[#PPC-fixed, PPC fixed]
+=== Recommendations for Fixed PPCs
+(((Profiling Performance Counters, fixed)))
+
+Because of the importance of IPC measurements, this implementation option specifies two fixed PPC counters for counting per-hart cycles and per-hart instructions retired.  The names are *PPCHartCycles* and *PPCHartInstret*.
+
+For cores with multiple harts:
+
+* A requirement for IPC measurements is to accurately count both cycles and instructions retired for each hart, when that hart is actively executing. An additional issue then is with the *mcycle* counter.  The Privileged Architecture Manual cite:[riscv-privileged-spec-1.0] states,
+----
+The mcycle CSR may be shared between harts on the same core, in which case writes to mcycle will be visible to those harts.
+----
+If the *mcycle* CSR is shared between harts then counting cycles accurately per hart is not possible with that common signal so hardware must provide per-hart cycle signals (PPCHartCycles) from the core to the Event Trace Encoder as described in <<Cycles.Hart, Cycles per Hart>> RHTI chapter. Alternatively, PPCHartCycles signals can be provided to programmable event selectors (next section <<Programmable PPCs>>).
+
+* Instructions retired are also per-hart, thus each *PPCHartInstret* counts instructions retired when that hart is active.
+
+For cores that implement multiple privilege levels:
+
+* An important part of measuring IPC is the ability to filter counts by privilege level cite:[RISC-V_in_HPC], otherwise, for example, user-level function performance can easily be distorted by traps and interrupts that jump the cpu into S or M modes.  This is provided with the implementation of *Smcntrpmf* extension - Cycle and Instret Privilege Mode Filter section of the Privileged Architecture Manual cite:[riscv-privileged-spec-1.0]. The specific CSRs for filtering are *mcyclecfg* and *minstretcfg*. Read/write access to these and at lower privilege levels is supported with *Smcdeleg* and *Ssccfg*.
+
+[#Programmable-PPCs, Programmable PPCs]
+(((Profiling Performance Counters, programmable)))
+
+=== Recommendations for Programmable PPCs
+
+* If it is not hardware-convenient to provide cycles and instret that can be privilege-level or per-hart filtered then this specification recommends providing them as inputs to perf event selectors so that the Sscofpmf extension can enable privilege filtering via the upper bits of the mhpmeventX CSRs. (If selectors are not symmetrical, the recommendation is to provide these for the first two selectors mhpmevent3 and mhpmevent4).
+
+=== Additional notes (non-normative)
+
+* Two methods for implementing event selectors for PPCs were investigated and considered - 1) a separate, independent set of selectors each with a separate control register to program them, specifically for the Event Trace unit and 2) the sharing of existing HPM event selectors (mhpmeventX) controlling the HPM performance counters, where the output of each selector is routed to the Event Trace PPCs. +
+The choice was made to design Event Trace with 2) - sharing, because choice 1) is difficult to implement both the independent selectors and the large number of inputs (>200 typically) to each selector, plus the complexity of providing 64 bit-per-selector control registers in the MMIO space.
+
+* For clarification, there are two Event Trace uses for the mhpmeventX selector outputs - the first, covered in this section, is for counting perf event occurrences with the Profiling Performance Counters (PPCs) and recording these (delta) counts at every trace event.  The second use is Performance Counter Selector-Based Events, which traces the last retired PC at the time the perf event has a "1" level and, if a duration window is specified, the number of times the perf event is counted (has the level value "1") during that open window.  The first method counts perf events between Events such as function calls and returns; the second counts perf event occurrences within a user-specified duration window.
+
+* Regarding the use of the timestamp for *cycle counting*: two issues may preclude its use to accumulate cycle counts per-packet. 1) the timestamp continuously runs and usually represents wall-clock time and is not filterable by privilege level or per-hart, and 2) the timestamp may or *may not* be counting cpu cycles. The latter can be handled by implementing and enabling <<MTIME-SYNC, Time Sync Packet>>, <<time-sync-message>> which periodically records the timestamp-to-cycle ratio.
 
 ==== Recommended features of Profiling Performance Counters (PPCs) (non-normative)
 (((Profiling Performance Counters, recommended features)))
 
-* 24-bit delta counters, max of 8
-* the number of counters implemented should be in pairs, thus the number of PPCs is 2, 4, 6, or 8
+* 24-bit delta counters, 2 fixed (optional), up to 8 programmable
+* the number of counters implemented is recommended to be in pairs, thus the number of programmable PPCs is 2, 4, 6, or 8
 * counters are saturating, i.e. stop counting at all-ones max value until the next event occurs and resets each counter to zero. This provides a max count of 2^24, i.e. ~16 million
 * each PPC register is mapped to a MMIO address to accommodate testing and DV of the hardware.
 * as an independent feature, provide hardware to latch PPCs with a control register write, thus allowing JTAG control and readout of PPCs periodically.  Since PPCs are memory-mapped, this sampling can be done with no cpu intervention (which is not possible with CSR-based performance counters).
-
-=== Fixed Counter - Instructions Retired, cycles
-(((Profiling Performance Counters, Fixed Counter options)))
-
-A very common and useful performance measurement is IPC - instructions per cycle.  This ratio indicates the instruction throughput of the core and identifies the actual code performance relative to the ideal.  For example, if a core is a 2-issue/2-instruction retire per cycle core then its ideal and maximum performance would be IPC=2.  Numbers less than 2 indicate how far from the ideal it is performing.  Measuring IPC per function with Event Trace provides a reasonably-fine grain view of performance, and sorting function results by IPC will identify which functions are furthest from the ideal and thus have the most to gain by improving their performance.
-
-One option for developers is to implement the first PPC (i.e. PPCCounter0) as *PPCInstret*, a fixed *Instructions Retired* 24-bit saturating PPC. In fact, this is [.underline]#essential# if the choices of programmable perf event selectors do not include *instret*.
-
-The current RHTI specification cite:[riscv-RHTI-spec-0.83] does not include a signal set for reporting the number of instructions retired in each cycle. The proposal for adding this signal set is here - <<Instruction-Retired-Count, Instruction Retired Count>>.
-
-However, since counting instructions retired is a RISC-V requirement (the *minstret* CSR  is mhpmcounter1, a 64-bit performance counter documented in section 3.1.10 Hardware Performance Monitor, RISC-V Privileged Architecture Manual cite:[riscv-privileged-spec-1.0]), counting instret is already implemented in the core so the signal wires of instret simply need to be routed to the Event Trace Encoder PPC.
-
-IMPORTANT: An important part of measuring IPC is the ability to filter counts by privilege level cite:[RISC-V_in_HPC], otherwise, for example, user-level function performance can easily be distorted by interrupts or exceptions that jump the cpu into S or M modes.  Privilege filtering of *mcycle* and *instret* should be provided by: +
-1) the use of the *mcycle* (mcounter0) and *minstret* (mcounter1) direct outputs *and* implementation of *Smcntrpmf* - Cycle and Instret Privilege Mode Filter, Chapter 7 of Privileged Architecture Manual cite:[riscv-privileged-spec-1.0], which provides privilege filtering or, +
-2) the use of programmable performance counters with cycle and instret inputs to selectors for mcounter3-31, and it could be fixed to mhpmcounter3/4, *and* implementation of *Sscofpmf*.
-
-NOTE: *Counting cycles.* For IPC ratio calculations, the number of cycles between events is also required.  The timestamp may or *may not* be counting cpu cycles.   If it does not count cycles, the Event Trace Decoder may need to be informed as to what the fixed ratio of timestamp ticks to cpu cycles so it can convert timestamp counts into cycle counts. Alternatively, a hardware method for recording the timestamp-to-cycle ratio is to implement the <<MTIME-SYNC, Time Sync Packet>>, <<time-sync-message>>. (The timestamp also may or may not be filtered by privilege level).
 
 == Event Trace-specific Hardware Filtering
 (((Event Trace, hardware filtering)))
@@ -664,31 +701,31 @@ Event Trace register starting point is an offset from the Trace Encoder base add
 |===
 |Name |Offset |Description
 
-|trTeEvtControl |0x0 a|* EVT tracing status +
-* EVT trigger enable +
-* Call/return modes +
-* Event per-type enables +
-* Periodic sampling duration +
+|<<reg-trTeEvtControl,trTeEvtControl>> |0x0 a|* EVT tracing status +
+* EVT trigger enable
+* Call/return modes
+* Event per-type enables
+* Periodic sampling duration
 * Enable event lockout
 
-|trTeEvtFeatures
+|<<reg-trTeEvtFeatures,trTeEvtFeatures>>
 |0x04
 |Defines which Event Trace features are implemented, and sizes.
 
-|trTeEvtMissed
+|<<reg-trTeEvtMissed,trTeEvtMissed>>
 |0x08
 |Counter which is incremented whenever an event is discarded because the Encoder cannot accept the event.
 
-|trTeLeafFilterControl
+|<<reg-trTeLeafFilterControl,trTeLeafFilterControl>>
 |0x0C
 |Enables leaf function filtering and sets the threshold for filtering out call-return pairs that are less than N cycles in duration.  The threshold is set in powers-of-2, i.e. 2^N cycles, where N=0 to 15.  A value of 0 disables leaf function filtering.
 
-|trTeEvtPPCEnables
+|<<reg-trTeEvtPPCEnables,trTeEvtPPCEnables>>
 |0x10
 |Defines which Event Types output Profiling Performance Counter (PPC) values. +
 Sets the number of PPCs output with each Event Type enabled.
 
-|trTeEvtPPCControl
+|<<PPCControlRegister,trTeEvtPPCControl>>
 |0x14
 |Control register that, when written to, causes all PPCs to be latched. Software can then read out all the PPC values. Only active when Event Trace is disabled.
 
@@ -696,15 +733,15 @@ Sets the number of PPCs output with each Event Type enabled.
 |0x18
 |
 
-|trTeEvtPPCCounter__i__
+|<<reg-trTeEvtPPCCounter,trTeEvtPPCCounter__i__>>
 |0x20, 0x24, 0x28, 0x2C, 0x30, 0x34, 0x38, 0x3C
 a|24b PPC Counter access registers
 
-|trTeEvtExtSigControl
+|<<reg-trTeEvtExtSigControl,trTeEvtExtSigControl>>
 |0x40
 |Control register that enables up to 8 external signals for tracing signal transitions (edges)
 
-|trTeEvtPerfSelectControl
+|<<reg-trTeEvtPerfSelectControl,trTeEvtPerfSelectControl>>
 |0x44
 |Control register to enable tracing of performance counter selector events and setting an interval for counting occurrences while true.
 |===
@@ -712,6 +749,8 @@ a|24b PPC Counter access registers
 === Event Trace Control Register Map, Details
 (((Control Register Map, Details)))
 
+
+[#reg-trTeEvtControl]
 ==== trTeEvtControl: Event Trace Control Register (trBaseEncoder+0x100)
 (((Control Register, trTeEvtControl)))
 
@@ -896,6 +935,8 @@ While locked out, the Trace Encoder will not generate any events, effectively pa
 
 NOTE: For the setup of *trTeEvtExceptionEn* and *trTeEvtInterruptEn*, the return from an exception or interrupt are common and called a "trap return". Hardware tracing cannot distinguish between a return caused by an interrupt or an exception so if one or the other is turned off with these control bits, all trap returns will still be generated as EVT packets. The Trace decoder must deal with trap returns that may not have an associated exception or interrupt event. Privilege level filtering can be used to selectively quash some of them. The user may also choose to turn off the tracing of trap returns separately.
 
+
+[#reg-trTeEvtFeatures]
 ==== trTeEvtFeatures: Event Trace Features RO Register (trBaseEncoder+0x104)
 (((Control Register, trTeEvtFeatures)))
 
@@ -958,29 +999,47 @@ NOTE: For the setup of *trTeEvtExceptionEn* and *trTeEvtInterruptEn*, the return
 |RO
 |0 (SD)
 
-|12:9
-| [[PPCsImplemented]]trTeEvtPPCsImpl
-|Number of Profiling Performance Counters implemented (0-8)
+|11:9
+|Reserved
+|
+|
+|
+
+|12
+| [[PPC-fixed-impl]] trTeEvtPPCsFixedImpl
+|Cycles and Instret PPCs "hardwired" from HPM core +
+0: None implemented +
+1: PPCHartCycles and PPCHartInstret PPCs implemented
+|RO
+|0 (SD)
+
+|16:13
+| [[PPC-prog-impl]] trTeEvtPPCsImpl
+|Number of Profiling Performance Counters with selectors defined by CSRs mhpmevent3-mhpmevent10. Range is 0 to 8.
 |RO
 |8 (SD)
 
-|13
+|17
 | [[DebugTriggerIDImpl]]trTeEvtDbgTrigIDImpl
 |Read as 1 if Debug Trigger ID is implemented in RHTI (or signals manually added outside RHTI)
 |RO
 |0 (SD)
 
-|17-14
-| [[SelectorsImplemented]]trTeEvtSelectorsImpl
-|Number of Performance Counter selectors implemented for Event Trace (0-8)
+|18
+| [[SelectorsImplemented]]trTeEvtPPCsGeneralUse
+|This feature is whether PPCs can be used outside of Event Trace for general-purpose event counting and profiling; the PPC registers are in MMIO space.  This requires additional hardware that can latch PPC values for later reading, and that all the general use PPCs are latched simultaneously. +
+0: No +
+1: Yes
 |RO
 |0 (SD)
 
-|31:18
+|31:19
 |Reserved | | |
 |===
 SD = System Dependent. Reset value of a field is dependent on the build.
 
+
+[#reg-trTeEvtMissed]
 ==== trTeEvtMissed: Missed Register (trBaseEncoder+0x108)
 (((Control Register, trTeEvtMissed)))
 
@@ -990,6 +1049,8 @@ This register defines a 16 bit *Events Missed Counter* which is incremented when
 * The counter can be read and cleared by software. +
 * Setting *trTeEvtControl.trTeEvtTracing*, i.e. starting event trace, clears this counter.
 
+
+[#reg-trTeLeafFilterControl]
 ==== trTeLeafFilterControl: Leaf Function Filter Control Register (trBaseEncoder+0x10C)
 (((Control Register, trTeLeafFilterControl)))
 
@@ -1004,10 +1065,13 @@ This register defines a 16 bit *Events Missed Counter* which is incremented when
 |0
 |===
 
+[#reg-trTeEvtPPCEnables, PPC Enables]
 ==== trTeEvtPPCEnables: Profiling Performance Counter (PPC) Enable Register (trBaseEncoder+0x110)
 (((Control Register, trTeEvtPPCEnables)))
 
-Each Event Type can be separately programmed to output PPC values when that Event Type is enabled.  This register defines the enable bit for each Event Type to output PPC values in a packet immediately after the event.
+Each Event Type can be separately programmed to output PPC values when that Event Type is enabled.  This register defines the enable bit for each Event Type to output PPC values in a packet immediately following the event.
+
+The upper bits of this register define which PPC counters are included in the PPC trace packet.
 
 NOTE: The value of the field is always 0 if the feature is not implemented, thus by writing 1 to each field, the WARL return value indicates if the feature is implemented. The reset value is also 0 for all fields which means that by default no Event Types will output PPC values until the user enables them.
 
@@ -1077,26 +1141,118 @@ NOTE: The value of the field is always 0 if the feature is not implemented, thus
 
 |15:10 |Reserved | | |
 
-|19:16
-|[[PPCsToTrace]] trTeEvtPPCNumTrace
-|0: turn off tracing of PPCs for all Event Types +
-1-8: Trace this number of PPCs. This tells the Encoder how many counters to include in the PPC trace packet. If the value is greater than the number of PPCs implemented, then trace all PPCs.
+5+|*Bits 16 & 18 control the inclusion of fixed PPC Hart Cycles and PPC Instret events* +
+[#PPC-counter-enables, PPC counter enables]
+(if implemented: <<PPC-fixed-impl, PPC fixed counters>>)
+
+|16
+|trTeEvtPPCHartCycles +
+|if (*trTeEvtPPCsFixedImpl* == 0) WARL 0 +
+else counts *CYCLES.HART* +
+0: don't trace PPC Hart Cycles +
+1: trace PPCHartCycles
 |WARL
 |0
 
-|31:20 |Reserved | | |
+|17
+|Reserved
+|
+|0
+|0
+
+|18
+|trTeEvtPPCInstret +
+|if (*trTeEvtPPCsFixedImpl* == 0) WARL 0 +
+else counts *instret* +
+0: don't trace PPC instret +
+1: trace PPC instret
+|WARL
+|0
+
+5+|*Bits 19 thru 26 control the inclusion of programmable PPCCounter3 thru PPCCounter10 events* +
+(the number of programmable PPC counters implemented) is defined by <<PPC-prog-impl, PPC programmable counters>>
+|19
+|trTeEvtPPCounter3 +
+| Counts mhpmevent3 selector output +
+0: don't trace PPCCounter3 +
+1: trace PPCCounter3 +
+Recommended: if (*trTeEvtPPCsFixedImpl* == 0) include CYCLES.HART as input to mhpmevent3 selector
+|WARL
+|0
+
+|20
+|trTeEvtPPCounter4 +
+| Counts mhpmevent4 selector output, a programmable event type. +
+0: don't trace PPCCounter4 +
+1: trace PPCCounter4 +
+Recommended: if (*trTeEvtPPCsFixedImpl* == 0), include instret (per hart) as input to mhpmevent4 selector.
+|WARL
+|0
+
+|21
+|trTeEvtPPCounter5
+|Counts mhpmevent5 selector output +
+0: don't trace PPCCounter5 +
+1: trace PPCCounter5
+|WARL
+|0
+
+|22
+|trTeEvtPPCounter6
+|Counts mhpmevent6 selector output +
+0: don't trace PPCCounter6 +
+1: trace PPCCounter6
+|WARL
+|0
+
+|23
+|trTeEvtPPCounter7
+|Counts mhpmevent7 selector output +
+0: don't trace PPCCounter7 +
+1: trace PPCCounter7
+|WARL
+|0
+
+|24
+|trTeEvtPPCounter8
+|Counts mhpmevent8 selector output +
+0: don't trace PPCCounter8 +
+1: trace PPCCounter8
+|WARL
+|0
+
+
+|25
+|trTeEvtPPCounter9
+|Counts mhpmevent9 selector output +
+0: don't trace PPCCounter9 +
+1: trace PPCCounter9
+|WARL
+|0
+
+|26
+|trTeEvtPPCounter10
+|Counts mhpmevent10 selector output +
+0: don't trace PPCCounter10 +
+1: trace PPCCounter10
+|WARL
+|0
+
+|31:25 |Reserved | | |
 |===
 
-
 [#PPCControlRegister, PPC Control Register]
+
 ==== trTeEvtPPCControl: Profiling Performance Counter (PPC) Control Register (trBaseEncoder+0x114)
 (((Control Register, trTeEvtPPCControl)))
 
-A write to the *trTeEvtPPCControl* register (any value) causes all the PPCs, i.e. *trTeEvtPPCCounter__i__*, to be snapshotted (latched) allowing their respective values to be read by software. The PPCs are reset to zero and begin counting the pre-programmed events on the next cycle.
+A write to the *trTeEvtPPCControl* register (any value) causes all the PPCs, i.e. *trTeEvtPPCCounter__i__*, to be snapshotted (latched) allowing their respective values to be read by software. The PPCs are auto reset to zero and begin counting the pre-programmed events on the next cycle.
 
 This action only works if Event Trace is disabled.
 
-=== PPC Counter Registers - *trTeEvtPPCCounter__i__* (24b) (trBaseEncoder+0x120-0x13C)
+
+[#reg-trTeEvtPPCCounter]
+=== PPC Counter Registers: *trTeEvtPPCCounter__i__* (24b) (trBaseEncoder+0x120-0x13C)
 (((Control Register, trTeEvtPPCCounter__i__)))
 
 The recommended width of each counter is 24 bits. They are delta, saturating counters that, for Event Trace, count performance events for the duration of each Event Trace event that is then packetized and sent into the trace stream. (Unfortunately the term "event" is an overloaded term in this context.)
@@ -1109,73 +1265,76 @@ The purpose of the MMIO mapping of these registers is:
 
 2. to be used as independent (outside of Event Trace) perf counters. This extends the usefulness of these counters beyond Event Trace and HPM counters. For example, they can enable memory-based access by another core in the cluster or by JTAG or other external debug port/device for taking performance measurements without cpu intervention.
 
-The registers exist in the design as Capture registers.  When a new Event Trace event occurs, each of the profiling performance counters must be latched in order for the counter to be zeroed and ready to begin counting on the next cycle. Then the Trace Encoder must create a packet with each of the PPCs put into the packet, sequentially.  This requires that all the PPCs be latched simultaneously.
+The registers exist in the design as Capture registers.  When a new Event Trace event occurs, each of the profiling performance counters must be latched in order for the counter to be zeroed and ready to begin counting on the next cycle. Thus the Trace Encoder must create a packet with each of the PPCs put into the packet, sequentially.  This requires that all the PPCs be latched simultaneously.
 
-If MMIO access is implemented, software can first snapshot the *trTeEvtPPCCounter__i__* counters then read their Capture registers sequentially, until the next snapshot. The snapshot action is done with a write to the control register <<PPCControlRegister>>.
+If MMIO access is implemented, software can first snapshot the *trTeEvtPPCCounter__i__* counters then read their Capture registers sequentially, until the next snapshot. The snapshot action is done with a write to the control register <<PPCControlRegister>> .
 
 .Event Trace *trTeEvtPPCounter__i__* Capture Registers (24b)
 [cols="10%,15%,8%,8%,8%,~", options="header"]
 |===
 ^|Addr Offset ^|Name ^|Size ^|RW ^|Reset ^|Description
 |0x120
-|PPCCounter0 +
-or PPCInstret
+|PPCHartCycles
 |[23:0]
 |RW
 |Undef
-|PPCInstret, if implemented, is the first PPC (PPCCounter0) and is fixed at counting instructions retired. +
-Counter 0 and 1 can be access as one 64b (RV64) read with PPCCounter0 in the lower 32 bits and PPCCounter1 in the upper 32 bits. (bits [31:24] and [63:56] are always 0)
+|*PPCHartCycles*, if implemented, is the first PPC and is fixed at counting cycles. Bits [31:24] are always 0. +
+If not implemented, read returns 0.
 
 |0x124
-|PPCCounter1
+|PPCHartInstret
 |[23:0]
 |RW
 |Undef
-| For RV64 cores, this allows for more efficient reading of two counters with one read cycle.
+|*PPCHartInstret*, if implemented, is the second PPC and is fixed at counting instructions retired. Bits [31:24] are always 0. +
+If not implemented, read returns 0.
 
 |0x128
-|PPCCounter2
-|[23:0]
-|RW
-|Undef
-|
-
-|0x12C
 |PPCCounter3
 |[23:0]
 |RW
 |Undef
-|
-
-|0x130
+|A read to this address returns the value of *PPCCounter3*; the next read returns the value of *PPCCounter4*, etc. After 8 reads, all counters are read.  If there are fewer than 8 counters implemented, the remaining reads return 0.
+|===
+////
+|0x12C
 |PPCCounter4
 |[23:0]
 |RW
 |Undef
 |
 
-|0x134
+|0x130
 |PPCCounter5
 |[23:0]
 |RW
 |Undef
 |
 
-|0x138
+|0x134
 |PPCCounter6
 |[23:0]
 |RW
 |Undef
 |
 
-|0x13C
+|0x138
 |PPCCounter7
 |[23:0]
 |RW
 |Undef
 |
-|===
 
+|0x13C
+|PPCCounter8
+|[23:0]
+|RW
+|Undef
+|
+
+////
+
+[#reg-trTeEvtExtSigControl]
 ==== trTeEvtExtSigControl: External Signal Control Register (trBaseEncoder+0x140)
 (((Control Register, trTeEvtExtSigControl)))
 
@@ -1266,6 +1425,8 @@ This field is common for all signals.
 |Reserved | | |
 |===
 
+
+[#reg-trTeEvtPerfSelectControl]
 ==== trTeEvtPerfSelectControl: Performance Selector Control Register (trBaseEncoder+0x144)
 (((Control Register, trTeEvtPerfSelectControl)))
 

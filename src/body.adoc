@@ -590,7 +590,7 @@ Additional notes:
 
 * Sharing of selectors still allows for performance counters to be used at the same time as Event Trace uses them, however, it means that the settings for these mhpmeventX selectors have to be the same for both uses.
 
-=== Measuring IPC (Instructions Per Cycle) 
+=== Measuring IPC (Instructions Per Cycle)
 (((Profiling Performance Counters, IPC)))
 
 A very common and useful performance measurement is IPC - instructions per cycle.  This ratio indicates the instruction throughput of the core and identifies the actual code performance relative to the ideal.  For example, if a core is a 2-issue/2-instruction retire per cycle core then its ideal and maximum performance would be IPC=2.  Numbers less than 2 indicate how far from the ideal it is performing.  Measuring IPC per function with Event Trace provides a reasonably-fine grain view of performance, and sorting function results by IPC will identify which functions are furthest from the ideal and thus have the most to gain by improving their performance.
@@ -1142,7 +1142,7 @@ NOTE: The value of the field is always 0 if the feature is not implemented, thus
 |15:10 |Reserved | | |
 
 5+|*Bits 16 & 18 control the inclusion of fixed PPC Hart Cycles and PPC Instret events* +
-[#PPC-counter-enables, PPC counter enables]
+[[PPC-counter-enables, PPC counter enables]]
 (if implemented: <<PPC-fixed-impl, PPC fixed counters>>)
 
 |16

@@ -1,4 +1,4 @@
-//12-1-26 7am
+//12-2-26 10pm
 
 [[body]]
 == Features
@@ -524,7 +524,7 @@ RISC-V programmable performance counters have selector registers (programmed wit
 
 There is a class of programmable performance counter events that can occur with high frequency.  To avoid generating a trace event for every one which could overload the trace system, the selector event hardware includes a *cycles-interval* timer <<select-cycles-interval>> which programs an interval in which the hardware counts occurrences of the event.  At the end of the interval, Event Trace constructs a packet that includes the selector ID, the latched timestamp when the first event occurred, and the count. The duration of the cycles-interval timer is user selectable, with a minimum and maximum value.
 
-The counter is defined to be 24 bits (increments-of-6 work best for N-Trace cite:[riscv-N-Trace-spec-1.0]), and is a saturating counter so that it does not roll over and cause loss of information.
+The counter is defined to be 24 bits (increments-of-6 work best for N-Trace cite:[riscv-N-Trace-spec-1.0]), and is a saturating counter so that it does not roll over and cause loss of information. It is reset after its value is recorded in the trace packet.
 
 *Control registers for perf counter selectors.* Event trace control register includes a Read-Only field that specifies how many performance counter selectors are included in the Event Trace implementation <<SelectorsImplemented>>. A practical number is, however, between 2 and 4.
 
@@ -722,28 +722,52 @@ Event Trace register starting point is an offset from the Trace Encoder base add
 
 |<<reg-trTeEvtPPCEnables,trTeEvtPPCEnables>>
 |0x10
-|Defines which Event Types output Profiling Performance Counter (PPC) values. +
-Sets the number of PPCs output with each Event Type enabled.
-
-|<<PPCControlRegister,trTeEvtPPCControl>>
-|0x14
-|Control register that, when written to, causes all PPCs to be latched. Software can then read out all the PPC values. Only active when Event Trace is disabled.
-
-|Reserved
-|0x18
-|
-
-|<<reg-trTeEvtPPCCounter,trTeEvtPPCCounter__i__>>
-|0x20, 0x24, 0x28
-a|24b PPC Counter access registers
+|Fields in the lower half define which Event Types output PPCs. +
+Fields in the upper half define which PPCs are output into the trace packet.
 
 |<<reg-trTeEvtExtSigControl,trTeEvtExtSigControl>>
-|0x40
+|0x14
 |Control register that enables up to 8 external signals for tracing signal transitions (edges)
 
 |<<reg-trTeEvtPerfSelectControl,trTeEvtPerfSelectControl>>
-|0x44
+|0x18
 |Control register to enable tracing of performance counter selector events and setting an interval for counting occurrences while true.
+
+|Reserved
+|0x1C-0x28
+|
+
+|<<reg-trTeEvtSampleControl,trTeEvtSampleControl>>
+|0x2C
+|Control register used to initiate the action of latching (sampling) the current PC, privilege, ContextID, and PPCs. Only active when Event Trace is disabled.
+
+|<<reg-trTeEvtPCSample,trTeEvtPCSample>>
+|0x30
+|Sampled lower 32 bits of the PC value
+
+|<<reg-trTeEvtPCSampleh,trTeEvtPCSampleh>>
+|0x34
+|Sampled upper 32 bits of the PC value. +
+If the MMIO bus supports 64-bit accesses, this and the trTeEvtPCSample registers can be read with one 64-bit read.
+
+|<<reg-trTeEvtProcessSample,trTeEvtProcessSample>>
+|0x38
+|Sampled privilege and ContextID.  Recommended format is: +
+PROCESS[x+5:0] = {CONTEXT[x:0], V[0], PRV[1:0], FORMAT[1:0]}
+
+|<<reg-trTeEvtProcessSampleh,trTeEvtProcessSampleh>>
+|0x3C
+|Sampled privilege and ContextID high, if the width of concatenated PROCESS field exceeds 32 bits.
+
+|<<reg-trTeEvtPPCHartCycleSample,trTeEvtPPCHartCycleSample>> +
+<<reg-trTeEvtPPCHartInstrSample,trTeEvtPPCHartInstrSample>> +
+<<reg-trTeEvtPPCSample,trTeEvtPPCSample>>
+|0x40 +
+ 0x44 +
+ 0x48
+|Read access to fixed PPC *Hart Cycle* capture register +
+Read access to fixed PPC *Hart Instructions Retired* capture register +
+Read access to all *programmable PPC* capture registers by sequential reads to this address.
 |===
 
 === Event Trace Control Register Map, Details
@@ -935,7 +959,6 @@ While locked out, the Trace Encoder will not generate any events, effectively pa
 
 NOTE: For the setup of *trTeEvtExceptionEn* and *trTeEvtInterruptEn*, the return from an exception or interrupt are common and called a "trap return". Hardware tracing cannot distinguish between a return caused by an interrupt or an exception so if one or the other is turned off with these control bits, all trap returns will still be generated as EVT packets. The Trace decoder must deal with trap returns that may not have an associated exception or interrupt event. Privilege level filtering can be used to selectively quash some of them. The user may also choose to turn off the tracing of trap returns separately.
 
-
 [#reg-trTeEvtFeatures]
 ==== trTeEvtFeatures: Event Trace Features RO Register (trBaseEncoder+0x104)
 (((Control Register, trTeEvtFeatures)))
@@ -1060,13 +1083,21 @@ This register defines a 16 bit *Events Missed Counter* which is incremented when
 ^|Bits ^|Field ^|Description ^|RW ^|Reset
 |3:0
 |trTeLeafFilterThreshold
-|Threshold for filtering out call-return pairs that are less than N cycles in duration (from entry into the function to exit from the function). The threshold is set in powers-of-2, i.e. 2^N, where N is the value of *trTeLeafFilterThreshold*. N=0 disables the leaf function filtering.  For N=1 to 15 the range is 2 to 32,768 cycles.
+|Threshold for filtering out call-return pairs that are less than N cycles in duration (from entry into the function to exit from the function). The threshold is set in powers-of-2, i.e. 2^N, where N is the value of *trTeLeafFilterThreshold*. N=0 disables the leaf function filtering. +
+For N=1 to 15 the range is 2 to 32,768 cycles.
 |WARL
 |0
+
+|31:4
+|Reserved
+|Reserved for future use
+|
+|Undef
+
 |===
 
 [#reg-trTeEvtPPCEnables, PPC Enables]
-==== trTeEvtPPCEnables: Profiling Performance Counter (PPC) Enable Register (trBaseEncoder+0x110)
+==== trTeEvtPPCEnables: Profiling Performance Counter (PPC) Enables Register (trBaseEncoder+0x110)
 (((Control Register, trTeEvtPPCEnables)))
 
 Each Event Type can be separately programmed to output PPC values when that Event Type is enabled.  This register defines the enable bit for each Event Type to output PPC values in a packet immediately following the event.
@@ -1099,7 +1130,8 @@ NOTE: The value of the field is always 0 if the feature is not implemented, thus
 
 |3
 |trTeEvtSContextPrivPPC
-|0: don't trace PPCs for Supervisor Context and Privilege mode changes; 1: trace PPCs for Supervisor Context and Privilege mode changes
+|0: don't trace PPCs for Supervisor Context and Privilege mode changes; +
+1: trace PPCs for Supervisor Context and Privilege mode changes
 |WARL
 |0
 
@@ -1123,7 +1155,8 @@ NOTE: The value of the field is always 0 if the feature is not implemented, thus
 
 |7
 |trTeEvtPCSampPPC
-|0: don't trace PPCs for PC sampling events; 1: trace PPCs for PC sampling events
+|0: don't trace PPCs for PC sampling events; +
+1: trace PPCs for PC sampling events
 |WARL
 |0
 
@@ -1241,101 +1274,9 @@ Recommended: if (*trTeEvtPPCsFixedImpl* == 0), include instret (per hart) as inp
 |31:27 |Reserved | | |
 |===
 
-[#PPCControlRegister, PPC Control Register]
-
-==== trTeEvtPPCControl: Profiling Performance Counter (PPC) Control Register (trBaseEncoder+0x114)
-(((Control Register, trTeEvtPPCControl)))
-
-A write to the *trTeEvtPPCControl* register (any value) causes all the PPCs, i.e. *trTeEvtPPCCounter__i__*, to be snapshotted (latched) allowing their respective values to be read by software. The PPCs are auto reset to zero and begin counting the pre-programmed events on the next cycle.
-
-This action only works if Event Trace is disabled.
-
-
-[#reg-trTeEvtPPCCounter]
-=== PPC Counter Registers: *trTeEvtPPCCounter__i__* (24b) (trBaseEncoder+0x120-0x13C)
-(((Control Register, trTeEvtPPCCounter__i__)))
-
-The recommended width of each counter is 24 bits. They are delta, saturating counters that, for Event Trace, count performance events for the duration of each Event Trace event that is then packetized and sent into the trace stream. (Unfortunately the term "event" is an overloaded term in this context.)
-
-Accessing PPC counters through these registers is an optional feature. If implemented, these registers are memory-mapped (MMIO) to allow for read/write access from software (including an external processor if MMIO space is mapped) or external debug interface.
-
-The purpose of the MMIO mapping of these registers is:
-
-1. read/write access for DV-based testing, in-circuit diagnostic testing
-
-2. to be used as independent (outside of Event Trace) perf counters. This extends the usefulness of these counters beyond Event Trace and HPM counters. For example, they can enable memory-based access by another core in the cluster or by JTAG or other external debug port/device for taking performance measurements without cpu intervention.
-
-The registers exist in the design as Capture registers.  When a new Event Trace event occurs, each of the profiling performance counters must be latched in order for the counter to be zeroed and ready to begin counting on the next cycle. Thus the Trace Encoder must create a packet with each of the PPCs put into the packet, sequentially.  This requires that all the PPCs be latched simultaneously.
-
-If MMIO access is implemented, software can first snapshot the *trTeEvtPPCCounter__i__* counters then read their Capture registers sequentially, until the next snapshot. The snapshot action is done with a write to the control register <<PPCControlRegister>> .
-
-.Event Trace *trTeEvtPPCounter__i__* Capture Registers (24b)
-[cols="10%,15%,8%,8%,8%,~", options="header"]
-|===
-^|Addr Offset ^|Name ^|Size ^|RW ^|Reset ^|Description
-|0x120
-|PPCHartCycles
-|[23:0]
-|RW
-|Undef
-|*PPCHartCycles*, if implemented, is the first PPC and is fixed at counting cycles. Bits [31:24] are always 0. +
-If not implemented, read returns 0.
-
-|0x124
-|PPCHartInstret
-|[23:0]
-|RW
-|Undef
-|*PPCHartInstret*, if implemented, is the second PPC and is fixed at counting instructions retired. Bits [31:24] are always 0. +
-If not implemented, read returns 0.
-
-|0x128
-|PPCCounter3
-|[23:0]
-|RW
-|Undef
-|A read to this address returns the value of *PPCCounter3*; the next read returns the value of *PPCCounter4*, etc. After 8 reads, all counters are read.  If there are fewer than 8 counters implemented, the remaining reads return 0.
-|===
-////
-|0x12C
-|PPCCounter4
-|[23:0]
-|RW
-|Undef
-|
-
-|0x130
-|PPCCounter5
-|[23:0]
-|RW
-|Undef
-|
-
-|0x134
-|PPCCounter6
-|[23:0]
-|RW
-|Undef
-|
-
-|0x138
-|PPCCounter7
-|[23:0]
-|RW
-|Undef
-|
-
-|0x13C
-|PPCCounter8
-|[23:0]
-|RW
-|Undef
-|
-
-////
 
 [#reg-trTeEvtExtSigControl]
-==== trTeEvtExtSigControl: External Signal Control Register (trBaseEncoder+0x140)
+==== trTeEvtExtSigControl: External Signal Control Register (trBaseEncoder+0x114)
 (((Control Register, trTeEvtExtSigControl)))
 
 Event Trace supports up to 8 external signals that can be traced as events. The user programs the edge detection for each signal (choices are: don't trace (off), rising, falling, or both) in the *trTeEvtExtSigControl* register. If enabled and when the matching signal edge is detected, an Event Trace packet is generated with the signal ID and the PPC values.
@@ -1425,9 +1366,8 @@ This field is common for all signals.
 |Reserved | | |
 |===
 
-
 [#reg-trTeEvtPerfSelectControl]
-==== trTeEvtPerfSelectControl: Performance Selector Control Register (trBaseEncoder+0x144)
+==== trTeEvtPerfSelectControl: Performance Selector Control Register (trBaseEncoder+0x118)
 (((Control Register, trTeEvtPerfSelectControl)))
 
 The Event Trace Performance Selector feature supports the conversion of an HPM (Hardware Performance Monitor) selector (mhpmeventX) output assertion into an Event Trace packet, and records the number of additional times this happens (if any) in a user-selectable interval. In other words, the signal from an mhpmeventX is routed to and counted by a standard programmable performance counter and is also routed to the Trace Encoder to be recognized and recorded, with timestamp, in the trace timeline.
@@ -1443,26 +1383,6 @@ The logic for this event type requires a counter to count the number of cycles t
 NOTE: The trace packet requires that the PC (address of latest retired instruction) and timestamp be latched at first occurrence of the selector event edge; the counter counts the selector signal is at a high level during the interval, then the packet combines the PC, event count, and starting timestamp when the interval ends.
 
 NOTE: The counter is not accessible as a memory-mapped register. It is part of the Perf Selector Event Trace logic and the value is stored in the packet and reset to zero at the end of the interval. For reasons of access for DV, it may be of interest to make it read/write-able as a memory-mapped register, but this is not part of this specification.
-
-////
-.Event Trace Performance Selector Control - *trTeEvtPerfSelectControl* (32b)
-[%unbreakable]
-[wavedrom, , svg]
-....
-{reg: [
-  {bits: 1, name:'trTeEvtPerfSel0'},
-  {bits: 1, name:'trTeEvtPerfSel1'},
-  {bits: 1, name:'trTeEvtPerfSel2'},
-  {bits: 1, name:'trTeEvtPerfSel3'},
-  {bits: 1, name:'trTeEvtPerfSel4'},
-  {bits: 1, name:'trTeEvtPerfSel5'},
-  {bits: 1, name:'trTeEvtPerfSel6'},
-  {bits: 1, name:'trTeEvtPerfSel7'},
-  {bits: 4, name:'trTeEvtPerfSelInterval'},
-  {bits: 20, name:'Reserved'},
-], config:{lanes: 4, hspace:1024}}
-....
-////
 
 [#Performance-Selector-Control]
 .Event Trace Performance Selector Control - *trTeEvtPerfSelectControl* (32b)
@@ -1528,3 +1448,115 @@ Range is 2^6 to 2^21, i.e. 64 cycles to ~2 million cycles in powers-of-2 values.
 |31:12
 |Reserved | | |
 |===
+
+== Event Trace Sampling of PC, Context, and PPC Counters
+This optional feature allows software to snapshot the PC, Privilege and Context, and all PPC counters. Capture registers are memory-mapped (MMIO) to allow read-only access from software either from an external debug interface such as JTAG or from a separate processor in a multi-core/multi-cluster system if the MMIO space is mapped appropriately.
+
+Benefits of this PC, Context, and PPC counters sampling method:
+
+* Dynamically monitor operations of a cpu externally with a host PC over a debug interface such as JTAG.
+** view ratio of time spent in each privilege level
+** view ratio of time spent in each Linux process or RTOS task
+** by sampling the PC, provide hot-spot analysis of time in different code regions with granularity from modules to functions to source lines
+
+* Sampling of the Profiling Performance Counters allows
+** detailed analysis of performance parameters and bottlenecks at various levels of granularity - per process, per privilege level, or per code regions with granularity from modules to functions to line numbers
+
+* In a cross-analysis host-target environment, sampling data is processed and consumed by host so target is not burdened with storing large amounts of trace data. Especially beneficial for deeply-embedded, resource-constrained targets.
+
+* Zero overhead to the target since all sampling and data recording/processing is handled over the DM's SBA interface, without interrupting or stalling the target's execution.
+
+Details of the PPC counters can be found here <<Profiling-Performance-Counters>>.
+
+[#reg-trTeEvtSampleControl, trTeEvtSampleControl]
+=== trTeEvtSampleControl: Control Register for Sampling PC, Context, and PPC Counters (trBaseEncoder+0x12C)
+(((Sampling, trTeEvtSampleControl)))
+
+*trTeEvtSampleControl* is the control register that a write of a '1' to the desired field/fields initiates sampling. Multiple fields support sampling of different components such as the PPC counters and PC/Privilege/Context. This provides precise time synchronization of all the values captured. When sampled, PPCs are auto reset to zero and begin counting the pre-programmed events on the next cycle.
+
+This action only works when Event Trace is disabled.
+
+.Event Sampling Control - *trTeEvtSampleControl* (32b)
+[cols="8%,22%,~,8%,8%", options="header"]
+|===
+^|Bit(s) ^|Field ^|Description ^|RW ^|Reset
+|0
+|Sample/capture all PPCs
+|Write 0: no action +
+Write 1: sample all PPC counters (fixed and programmable), reset all counters to zero, counters begin counting their pre-programmed events on the next cycle.
+|Read: no action
+|0
+
+|1
+|Sample PC, Privilege and Context
+|Write 0: no action +
+Write 1: sample PC, Privilege and Context, capturing the current values. +
+|Read: no action
+|0
+
+|31:2
+|Reserved
+|Reserved for future use
+|
+|0
+|===
+
+[#reg-trTeEvtPCSample, trTeEvtPCSample]
+=== trTeEvtPCSample: PC Sample Register (trBaseEncoder+0x130)
+(((Sampling, trTeEvtPCSample)))
+
+Read the lower 32 bits of the captured PC value.
+
+[#reg-trTeEvtPCSampleh, trTeEvtPCSampleh]
+=== trTeEvtPCSampleh: PC Sample Register High (trBaseEncoder+0x134)
+(((Sampling, trTeEvtPCSampleh)))
+
+Read the upper 32 bits of the captured PC value with the recommended format: +
+
+[#reg-trTeEvtProcessSample, trTeEvtProcessSample]
+=== trTeEvtProcessSample: Process Sample Register (trBaseEncoder+0x138)
+(((Sampling, trTeEvtProcessSample)))
+
+Read the lower 32 bits of the captured Process value. +
+Recommended: PROCESS[x+5:0] = {CONTEXT[x:0], V[0], PRV[1:0], FORMAT[1:0]}
+
+[#reg-trTeEvtProcessSampleh, trTeEvtProcessSampleh]
+=== trTeEvtProcessSampleh: Process Sample Register High (trBaseEncoder+0x13C)
+(((Sampling, trTeEvtProcessSampleh)))
+Read the upper 32 bits of the captured Process value, if the width of concatenated PROCESS field exceeds 32 bits
+
+[#reg-trTeEvtPPCSampleHead]
+=== trTeEvtPPCSample: PPC Sample Registers (trBaseEncoder+0x140, 0x144, 0x148)
+(((Control Register, trTeEvtPPCSample)))
+
+.Event Trace *trTeEvtPPCSample* Capture Registers (24b)
+[cols="10%,15%,8%,8%,8%,~", options="header"]
+|===
+^|Addr Offset ^|Name ^|Size ^|RW ^|Reset ^|Description
+|0x140
+|[[reg-trTeEvtPPCHartCycles]]trTeEvtPPCHartCycles
+(((Control Register, trTeEvtPPCHartCycles)))
+|[23:0]
+|RW
+|Undef
+|*PPCHartCycles*, if implemented, is the first PPC and is fixed at counting hart cycles. Bits [31:24] are always 0. +
+If not implemented, read returns 0.
+
+|0x144
+|[[reg-trTeEvtPPCHartInstret]]trTeEvtPPCHartInstret
+(((Control Register, trTeEvtPPCHartInstret)))
+|[23:0]
+|RW
+|Undef
+|*PPCHartInstret*, if implemented, is the second PPC and is fixed at counting hart instructions retired. Bits [31:24] are always 0. +
+If not implemented, read returns 0.
+
+|0x148
+|[[reg-trTeEvtPPCSample]]trTeEvtPPCSample
+(((Control Register, trTeEvtPPCSample)))
+|[23:0]
+|RW
+|Undef
+|The first 32b read after a sample strobe (a write to <<trTeEvtSampleControl>>) returns the value of *PPCCounter3*. Each subsequent read returns the next counter in sequence, i.e. *PPCCounter4*, etc. After 8 reads, all counters are read.  If there are fewer than 8 counters, remaining reads return 0.
+|===
+

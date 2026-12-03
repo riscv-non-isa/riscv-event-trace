@@ -34,7 +34,7 @@ The Event Trace debug trigger/watchpoint event is limited to one trigger match p
 (((RHTI Extensions, hpmeventX Output)))
 
 .Optional sideband event selector outputs *hpmeventX* for Event Trace Encoder
-[cols="~,10%,~"]
+[cols="~,10%,~",unbreakable]
 |===
 ^|*Signal* ^|*Group* ^|*Function*
 |*mhpmeventXOutput* +
@@ -67,8 +67,7 @@ Recommended is support for privilege level filtering, either by implementing Smc
 (((RHTI Extensions, Instructions Retired)))
 
 .Optional sideband encoder *instret* output signal
-//[cols="30%, 10%, ~"]
-[cols="~,10%,~"]
+[cols="~,10%,~",unbreakable]
 |===
 ^|*Signal* ^|*Group* ^|*Function*
 |*instret*[_countwidth_p_-1:0]
